@@ -30,6 +30,7 @@
 #include "llvm/Support/raw_ostream.h"
 #include "metal_pjrt/compiler/report_bug.h"
 #include "mlir/Conversion/AffineToStandard/AffineToStandard.h"
+#include "mlir/Conversion/ArithCommon/CeilFloorDivExpansion.h"
 #include "mlir/Conversion/ArithToEmitC/ArithToEmitC.h"
 #include "mlir/Conversion/ComplexToStandard/ComplexToStandard.h"
 #include "mlir/Conversion/FuncToEmitC/FuncToEmitC.h"
@@ -507,7 +508,11 @@ absl::Status CleanUpUnrealizedCasts(ModuleOp module) {
   absl::Status status;
   module.walk([&](mlir::UnrealizedConversionCastOp c) {
     if (status.ok()) {
-      status = Unimplemented(c, "non-trivial unrealized_conversion_cast");
+      std::string types;
+      llvm::raw_string_ostream os(types);
+      os << c.getOperandTypes() << " -> " << c.getResultTypes();
+      status = Unimplemented(
+          c, absl::StrCat("non-trivial unrealized_conversion_cast (", types, ")"));
     }
   });
   return status;
@@ -516,6 +521,24 @@ absl::Status CleanUpUnrealizedCasts(ModuleOp module) {
 // Rewrites scalar/vector LLVM-dialect arithmetic into arith ops so that the
 // upstream ArithToEmitC patterns handle them.
 absl::Status RewriteLlvmArithmetic(ModuleOp module) {
+  // ptrmask(p, m) -> inttoptr(ptrtoint(p) & m), as XLA wrote it before its
+  // jaxlib 0.12.1 pin (sub-word atomics align their address this way); the
+  // address-space inference follows inttoptr back to the ptrtoint.
+  llvm::SmallVector<ml::PtrMaskOp> masks;
+  module.walk([&](ml::PtrMaskOp op) { masks.push_back(op); });
+  for (ml::PtrMaskOp op : masks) {
+    if (!mlir::isa<ml::LLVMPointerType>(op.getType())) {
+      return Unimplemented(op.getOperation(), "vector llvm.intr.ptrmask");
+    }
+    OpBuilder b(op);
+    Location loc = op.getLoc();
+    Type int_ty = op.getMask().getType();
+    Value addr = ml::PtrToIntOp::create(b, loc, int_ty, op.getPtr());
+    Value masked = mlir::arith::AndIOp::create(b, loc, addr, op.getMask());
+    Value ptr = ml::IntToPtrOp::create(b, loc, op.getType(), masked);
+    op.getResult().replaceAllUsesWith(ptr);
+    op.erase();
+  }
   llvm::SmallVector<Operation*> ops;
   module.walk([&](Operation* op) {
     if (op->getDialect() &&
@@ -798,6 +821,108 @@ absl::Status ExpandArith(ModuleOp module) {
 
 // Vectors only survive as values moved through memory and extract/insert.
 // Elementwise arith/math ops (and vector constants) are scalarized here.
+// vector.bitcast between rank-1 vectors of the same bit size (XLA's packed
+// transpose, from its jaxlib 0.12.1 pin, packs 8-bit lanes into an i32 and
+// back) -> per-lane shifts and masks, little-endian as on the GPU.
+absl::Status ExpandVectorBitcasts(ModuleOp module) {
+  llvm::SmallVector<mlir::vector::BitCastOp> casts;
+  module.walk([&](mlir::vector::BitCastOp op) { casts.push_back(op); });
+  for (mlir::vector::BitCastOp op : casts) {
+    mlir::VectorType src = op.getSourceVectorType();
+    mlir::VectorType dst = op.getResultVectorType();
+    if (src.getRank() != 1 || dst.getRank() != 1 ||
+        !src.getElementType().isIntOrFloat() ||
+        !dst.getElementType().isIntOrFloat()) {
+      return Unimplemented(op.getOperation(), "vector.bitcast");
+    }
+    unsigned sbits = src.getElementType().getIntOrFloatBitWidth();
+    unsigned dbits = dst.getElementType().getIntOrFloatBitWidth();
+    int64_t total = sbits * src.getNumElements();
+    if (total > 64 || total != dbits * dst.getNumElements()) {
+      return Unimplemented(op.getOperation(), "vector.bitcast wider than 64 bits");
+    }
+    OpBuilder b(op);
+    Location loc = op.getLoc();
+    Type word_ty = b.getIntegerType(total);
+    auto as_int = [&](Value v, unsigned bits) -> Value {
+      Type it = b.getIntegerType(bits);
+      return v.getType() == it ? v : mlir::arith::BitcastOp::create(b, loc, it, v);
+    };
+    auto shift = [&](int64_t k) {
+      return mlir::arith::ConstantIntOp::create(b, loc, word_ty, k);
+    };
+    Value word = mlir::arith::ConstantIntOp::create(b, loc, word_ty, 0);
+    // A float8 vector reaches here as cast(vector<Nxi8>) (XLA stores it as
+    // i8; MSL has no float8): read the integer lanes underneath.
+    Value source = op.getSource();
+    auto int_vec = [&](mlir::VectorType t, unsigned bits) {
+      return mlir::VectorType::get(t.getShape(), b.getIntegerType(bits));
+    };
+    if (auto c = source.getDefiningOp<mlir::UnrealizedConversionCastOp>()) {
+      if (c.getNumOperands() == 1 &&
+          c.getOperand(0).getType() == int_vec(src, sbits)) {
+        source = c.getOperand(0);
+      }
+    }
+    for (int64_t i = 0; i < src.getNumElements(); ++i) {
+      Value lane =
+          as_int(mlir::vector::ExtractOp::create(b, loc, source, i), sbits);
+      if (sbits != total) {
+        lane = mlir::arith::ExtUIOp::create(b, loc, word_ty, lane);
+        if (i > 0) lane = mlir::arith::ShLIOp::create(b, loc, lane, shift(i * sbits));
+      }
+      word = i == 0 ? lane : mlir::arith::OrIOp::create(b, loc, word, lane);
+    }
+    llvm::SmallVector<Value> lanes;
+    Type delem = dst.getElementType();
+    for (int64_t j = 0; j < dst.getNumElements(); ++j) {
+      Value lane = word;
+      if (dbits != total) {
+        if (j > 0) lane = mlir::arith::ShRUIOp::create(b, loc, lane, shift(j * dbits));
+        lane = mlir::arith::TruncIOp::create(b, loc, b.getIntegerType(dbits), lane);
+      }
+      if (delem != lane.getType() && dbits >= 16) {
+        lane = mlir::arith::BitcastOp::create(b, loc, delem, lane);
+      }
+      lanes.push_back(lane);
+    }
+    // A float8 result: integer lanes and a cast, which folds against XLA's
+    // cast back to i8.
+    Value repl = mlir::vector::FromElementsOp::create(
+        b, loc, dbits >= 16 ? dst : int_vec(dst, dbits), lanes);
+    if (repl.getType() != dst) {
+      repl = mlir::UnrealizedConversionCastOp::create(b, loc, dst, repl)
+                 .getResult(0);
+    }
+    op.getResult().replaceAllUsesWith(repl);
+    op.erase();
+  }
+  return absl::OkStatus();
+}
+
+// Selects of bfloat values -> selects of their bits. The Metal compiler
+// (macOS 27.2, M3) crashes (XPC_ERROR_CONNECTION_INTERRUPTED) on some bf16
+// selects whose condition tests the value's sign bit, e.g. JAX 0.12's
+// jnp.modf: `s = as_type<short>(x) < 0; f ? (s ? -1.0bf : 1.0bf) : x`.
+// The same select on ushort compiles. Scalars (run after scalarization).
+void SelectBf16AsBits(ModuleOp module) {
+  llvm::SmallVector<mlir::arith::SelectOp> selects;
+  module.walk([&](mlir::arith::SelectOp op) {
+    if (op.getType().isBF16()) selects.push_back(op);
+  });
+  for (mlir::arith::SelectOp op : selects) {
+    OpBuilder b(op);
+    Location loc = op.getLoc();
+    Type i16 = b.getI16Type();
+    Value t = mlir::arith::BitcastOp::create(b, loc, i16, op.getTrueValue());
+    Value f = mlir::arith::BitcastOp::create(b, loc, i16, op.getFalseValue());
+    Value sel = mlir::arith::SelectOp::create(b, loc, op.getCondition(), t, f);
+    Value repl = mlir::arith::BitcastOp::create(b, loc, op.getType(), sel);
+    op.getResult().replaceAllUsesWith(repl);
+    op.erase();
+  }
+}
+
 absl::Status ScalarizeVectorArithmetic(ModuleOp module) {
   llvm::SmallVector<Operation*> ops;
   module.walk([&](Operation* op) {
@@ -2404,10 +2529,12 @@ absl::StatusOr<MslKernel> EmitMslKernel(
   info.body_name = absl::StrCat(info.kernel_name, "_impl");
 
   LowerComplexToFloat2(module);
+  if (absl::Status s = ExpandVectorBitcasts(module); !s.ok()) return s;
   if (absl::Status s = CleanUpUnrealizedCasts(module); !s.ok()) return s;
   if (absl::Status s = RewriteLlvmArithmetic(module); !s.ok()) return s;
   if (absl::Status s = ExpandArith(module); !s.ok()) return s;
   if (absl::Status s = ScalarizeVectorArithmetic(module); !s.ok()) return s;
+  SelectBf16AsBits(module);
   if (absl::Status s = PrepareFunctions(module, entry, info); !s.ok()) return s;
   if (absl::Status s = Validate(module); !s.ok()) return s;
   if (absl::Status s = InferAndApplyAddressSpaces(module, entry, info);

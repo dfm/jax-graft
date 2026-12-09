@@ -3,14 +3,14 @@
 
 # metal-pjrt-plugin: a PJRT plugin for Apple Silicon built on XLA's GPU stack.
 #
-# This mirrors jax-ml/jax's MODULE.bazel at the jax-v0.11.2 tag, minus the
+# This mirrors jax-ml/jax's MODULE.bazel at the jax-v0.12.1 tag, minus the
 # Python/CUDA/ROCm machinery a C++-only plugin does not need. Overrides
 # (patched abseil/protobuf/grpc, pinned XLA and rules_ml_toolchain) must live
 # in the root module, which is why they are repeated here rather than
 # inherited from XLA.
 #
 # Pins (keep in sync with third_party/PINS.md):
-#   jaxlib 0.11.2  ->  XLA 91888df6ce85102c30220e41d952065925e10886
+#   jaxlib 0.12.1  ->  XLA 97b8433b3ed82b78b742f751d2c7f510e5d78d25
 
 module(name = "metal_pjrt_plugin", version = "0.0.1")
 
@@ -19,25 +19,26 @@ bazel_dep(name = "apple_support", version = "2.8.0")
 bazel_dep(name = "bazel_features", version = "1.50.0")
 bazel_dep(name = "bazel_skylib", version = "1.9.0")
 bazel_dep(name = "googletest", version = "1.17.0.bcr.2", repo_name = "com_google_googletest")
-bazel_dep(name = "grpc", version = "1.78.0", repo_name = "com_github_grpc_grpc")
+bazel_dep(name = "grpc", version = "1.83.0", repo_name = "com_github_grpc_grpc")
 bazel_dep(name = "platforms", version = "1.1.0")
-bazel_dep(name = "protobuf", version = "32.1", repo_name = "com_google_protobuf")
-bazel_dep(name = "rules_cc", version = "0.2.20")
+bazel_dep(name = "protobuf", version = "35.1", repo_name = "com_google_protobuf")
+bazel_dep(name = "rules_cc", version = "0.2.25")
 bazel_dep(name = "rules_python", version = "2.2.0")
+bazel_dep(name = "rules_shell", version = "0.8.0")
 bazel_dep(name = "zlib", version = "1.3.2")
 
 bazel_dep(name = "rules_ml_toolchain")
 archive_override(
     module_name = "rules_ml_toolchain",
-    integrity = "sha256-AD+fcA+AoQ9wvsdh0AUpI30WpuIMBjEkyf/6mKjArzU=",
-    strip_prefix = "rules_ml_toolchain-c0eb2743b7b12b2bbcf0e1888e26d36ba6b093de",
-    urls = ["https://github.com/google-ml-infra/rules_ml_toolchain/archive/c0eb2743b7b12b2bbcf0e1888e26d36ba6b093de.tar.gz"],
+    integrity = "sha256-P7BJQ3ExN21wEg+hITdln+PCAFJPiFe9QibjC+1ZXKc=",
+    strip_prefix = "rules_ml_toolchain-cd8176c0dd2ff1f2f8cf3fc8e098e2577d227235",
+    urls = ["https://github.com/google-ml-infra/rules_ml_toolchain/archive/cd8176c0dd2ff1f2f8cf3fc8e098e2577d227235.tar.gz"],
 )
 
 bazel_dep(name = "xla")
 archive_override(
     module_name = "xla",
-    integrity = "sha256-MsuAh9iDGKAfmXTq1iVOHKBtJj+hhH9hUDN5UlvUaJc=",
+    integrity = "sha256-2TjWuHP6FcjwwBe7WNpHV/54kBriZ3rIjSTtWlF2O7I=",
     # Patches teach XLA about the Metal platform; see third_party/xla/README.md
     # and the make_*_patch.sh scripts that regenerate them.
     patch_strip = 1,
@@ -46,15 +47,22 @@ archive_override(
         "//third_party/xla/patches:0002-gpu-compiler-kernel-compiler-factory.patch",
         "//third_party/xla/patches:0003-macos-build-fixes.patch",
     ],
-    strip_prefix = "xla-91888df6ce85102c30220e41d952065925e10886",
-    urls = ["https://github.com/openxla/xla/archive/91888df6ce85102c30220e41d952065925e10886.tar.gz"],
+    strip_prefix = "xla-97b8433b3ed82b78b742f751d2c7f510e5d78d25",
+    urls = ["https://github.com/openxla/xla/archive/97b8433b3ed82b78b742f751d2c7f510e5d78d25.tar.gz"],
+)
+
+# flatbuffers transitively depends on aspect_rules_esbuild 0.21.0, which is
+# incompatible with Bazel 9 (as in jax's MODULE.bazel).
+single_version_override(
+    module_name = "aspect_rules_esbuild",
+    version = "0.25.1",
 )
 
 single_version_override(
     module_name = "grpc",
     patch_strip = 1,
     patches = ["//third_party/grpc:grpc.patch"],
-    version = "1.81.0",
+    version = "1.83.0",
 )
 
 # Fix transitive dependency graph error breaking `bazel mod show_repo --all_repos`
@@ -65,9 +73,8 @@ single_version_override(
     patch_strip = 1,
     patches = [
         "//third_party/protobuf:protobuf_arena.patch",
-        "//third_party/protobuf:fix_message_lite_incomplete_type.patch",
     ],
-    version = "32.1",
+    version = "35.1",
 )
 
 single_version_override(

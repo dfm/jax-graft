@@ -28,7 +28,7 @@
       "handwritten": true,
       "license": [
         {
-          "path": "+_repo_rules+metal_cpp/LICENSE.txt",
+          "path": "+http_archive+metal_cpp/LICENSE.txt",
           "expect": "Apache License"
         }
       ]
@@ -36,7 +36,7 @@
     {
       "name": "XLA (including TSL)",
       "url": "https://github.com/openxla/xla",
-      "version": "commit 91888df6ce85102c30220e41d952065925e10886 (the XLA of jaxlib 0.11.2), with the patches in third_party/xla/patches of this repository",
+      "version": "commit 97b8433b3ed82b78b742f751d2c7f510e5d78d25 (the XLA of jaxlib 0.12.1), with the patches in third_party/xla/patches of this repository",
       "spdx": "Apache-2.0",
       "used_by": "the plugin is built on XLA's GPU compiler, runtime and PJRT C API layer",
       "note": "Copyright The OpenXLA Authors and The TensorFlow Authors. TSL, the TensorFlow platform layer, is vendored in the XLA tree (xla/tsl and third_party/tsl) under the same license file. XLA ships no NOTICE file.",
@@ -51,7 +51,7 @@
     {
       "name": "LLVM and MLIR",
       "url": "https://github.com/llvm/llvm-project",
-      "version": "commit 7024b9e1b423b3c3c6ac76ab6a73cb2c9e4ef842 (24.0.0git), with XLA's build patches (third_party/llvm in XLA)",
+      "version": "commit c03c4571b1b00894a559a265baefe1924db73a27 (24.0.0git), with XLA's build patches (third_party/llvm in XLA)",
       "spdx": "Apache-2.0 WITH LLVM-exception",
       "used_by": "XLA, StableHLO, Shardy and Triton (MLIR dialects and passes, LLVM IR and the configured code generators) and the plugin's kernel compiler",
       "note": "mlir/LICENSE.TXT is the same text without the legacy section. Third-party code in LLVM's Support library that is in the binary under its own terms follows in the next four entries; the MD5, SHA-1 and SHA-256 implementations there are public domain and SipHash is LLVM's own adaptation of the CC0 reference implementation.",
@@ -153,7 +153,7 @@
     {
       "name": "BoringSSL",
       "url": "https://boringssl.googlesource.com/boringssl",
-      "version": "0.20250818.0",
+      "version": "0.20260616.0",
       "spdx": "Apache-2.0",
       "used_by": "XLA's TSL platform layer and Riegeli (SHA-256 and other digests)",
       "in_binary": "49 symbols: SHA256, BCM_sha256_*, sha1/sha256/sha512_block_data_order_*, aes_hw_*, gcm_*_v8, bn_*, ecp_nistz256_*",
@@ -167,7 +167,7 @@
     {
       "name": "Brotli",
       "url": "https://github.com/google/brotli",
-      "version": "1.1.0",
+      "version": "commit 7b93874da36fe4420a18fb105321e8c27d5ef078",
       "spdx": "MIT",
       "used_by": "Riegeli (compression)",
       "in_binary": "238 symbols (Brotli*), and the brotli dictionary in the string table",
@@ -181,7 +181,7 @@
     {
       "name": "cpuinfo",
       "url": "https://github.com/pytorch/cpuinfo",
-      "version": "commit 8ce83db858065145192c97af90cb668ad72a12e9",
+      "version": "commit 731932997e55e84900e6f95aefb6edd167b0edcc",
       "spdx": "BSD-2-Clause",
       "used_by": "YNNPACK (CPU feature detection)",
       "in_binary": "26 cpuinfo_* symbols",
@@ -214,7 +214,7 @@
     {
       "name": "Eigen",
       "url": "https://gitlab.com/libeigen/eigen",
-      "version": "commit ea13a98decd497a8c5588fb5de71b57bcf10d864 (5.0.1-dev), unmodified",
+      "version": "commit 48f0b66cb2c41a392f88be7485205f71b97b1a16 (5.0.1-dev), unmodified",
       "source": "https://gitlab.com/libeigen/eigen/-/archive/ea13a98decd497a8c5588fb5de71b57bcf10d864/eigen-ea13a98decd497a8c5588fb5de71b57bcf10d864.tar.gz",
       "spdx": "MPL-2.0 AND Apache-2.0 AND BSD-3-Clause",
       "used_by": "XLA and TSL (thread pool, Tensor module, special functions, half and bfloat16 types)",
@@ -327,7 +327,7 @@
     {
       "name": "Protocol Buffers",
       "url": "https://github.com/protocolbuffers/protobuf",
-      "version": "32.1, with the patches in third_party/protobuf of this repository",
+      "version": "35.1, with the patches in third_party/protobuf of this repository",
       "spdx": "BSD-3-Clause",
       "used_by": "XLA, TSL and Riegeli",
       "in_binary": "3665 symbols defined only by protobuf+/src archives (the upb archives contribute none)",
@@ -378,7 +378,7 @@
     {
       "name": "Shardy",
       "url": "https://github.com/openxla/shardy",
-      "version": "commit c3d100208411df3ec0e5828f3dd4ca46b256551e, with XLA's third_party/shardy patch",
+      "version": "commit 57fffc23dfdf139b80013ad681701cee59c22f96, with XLA's third_party/shardy patch",
       "spdx": "Apache-2.0",
       "used_by": "XLA (sharding dialect and propagation)",
       "in_binary": "5869 symbols defined only by shardy archives (23 archives)",
@@ -392,7 +392,7 @@
     {
       "name": "Slinky",
       "url": "https://github.com/dsharlet/slinky",
-      "version": "commit 2c9e129fc82215530af851cfd8d3094de0519241",
+      "version": "commit 713283a0e7c9968e15b33df80feba7337cb19de1",
       "spdx": "MIT",
       "used_by": "YNNPACK",
       "note": "slinky/base/atomic_wait.h is adapted from https://github.com/ogiroux/atomic_wait (MIT, NVIDIA Corporation); its header is reproduced after Slinky's LICENSE.",
@@ -415,7 +415,7 @@
     {
       "name": "Snappy",
       "url": "https://github.com/google/snappy",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "spdx": "BSD-3-Clause",
       "used_by": "XLA's TSL platform layer and Riegeli",
       "in_binary": "43 symbols in namespace snappy",
@@ -427,28 +427,9 @@
       ]
     },
     {
-      "name": "SQLite",
-      "url": "https://sqlite.org",
-      "version": "3.53.2 (amalgamation 3530200)",
-      "spdx": "blessing (public domain)",
-      "used_by": "XLA (xla/service)",
-      "note": "SQLite is in the public domain; the amalgamation ships no license file, and the notice below is the one its sources carry.",
-      "in_binary": "1795 symbols defined only by liborg_sqlite.a (sqlite3_*)",
-      "license": [
-        {
-          "path": "xla++third_party_ext+org_sqlite/sqlite3.h",
-          "lines": [
-            2,
-            9
-          ],
-          "expect": "The author disclaims copyright"
-        }
-      ]
-    },
-    {
       "name": "StableHLO",
       "url": "https://github.com/openxla/stablehlo",
-      "version": "commit 639335932274930617d9724fb25ec9f2f52c5e40, with XLA's third_party/stablehlo patch",
+      "version": "commit dc47f8376b3f31b1009860083efe615ca7810928, with XLA's third_party/stablehlo patch",
       "spdx": "Apache-2.0",
       "used_by": "XLA and the plugin (the StableHLO, CHLO and VHLO dialects JAX programs arrive in)",
       "in_binary": "26443 symbols defined only by stablehlo archives (19 archives)",
@@ -462,7 +443,7 @@
     {
       "name": "Triton",
       "url": "https://github.com/triton-lang/triton",
-      "version": "commit a77e7c793abc0d0c923a9afb275058e2fe57a198, with XLA's third_party/triton patches",
+      "version": "commit f8cddb947b471d6902a39f62d0894d1e552e5e75, with XLA's third_party/triton patches",
       "spdx": "MIT",
       "used_by": "XLA's GPU backend (Triton MLIR dialects, passes and LLVM lowering)",
       "note": "Files of Triton's AMD and NVIDIA backends (third_party/amd, third_party/nvidia, lib/Dialect/TritonNvidiaGPU), which are linked, carry the same MIT terms with their own copyright notices: Advanced Micro Devices, Inc. (2023, 2024) and NVIDIA Corporation & Affiliates (2023, 2025). One header of each is reproduced after Triton's LICENSE.",
@@ -473,7 +454,7 @@
           "expect": "Philippe Tillet"
         },
         {
-          "path": "xla++third_party_ext+triton/third_party/amd/include/TritonAMDGPUToLLVM/GCNAsmFormat.h",
+          "path": "xla++third_party_ext+triton/third_party/amd/include/Dialect/TritonAMDGPU/IR/TritonAMDGPUDialect.td",
           "lines": [
             1,
             22
@@ -493,7 +474,7 @@
     {
       "name": "utf8_range (in Protocol Buffers)",
       "url": "https://github.com/protocolbuffers/protobuf/tree/main/third_party/utf8_range",
-      "version": "as vendored in protobuf 32.1 (third_party/utf8_range)",
+      "version": "as vendored in protobuf 35.1 (third_party/utf8_range)",
       "spdx": "MIT",
       "used_by": "Protocol Buffers (UTF-8 validation)",
       "in_binary": "3 symbols: utf8_range_IsValid, utf8_range_ValidPrefix, utf8_range_ValidateUTF8Naive",
@@ -507,7 +488,7 @@
     {
       "name": "XNNPACK (YNNPACK)",
       "url": "https://github.com/google/XNNPACK",
-      "version": "commit d89ef6669a14db203b3b7935b1b3862cb63fb6df",
+      "version": "commit 7baca675bedab9b8a835deb0a3148f9a3364788c",
       "spdx": "BSD-3-Clause",
       "used_by": "XLA's CPU backend (the YNNPACK kernels and subgraph runtime in the ynnpack directory; no other XNNPACK code is linked)",
       "in_binary": "2078 symbols defined only by XNNPACK/ynnpack archives (48 archives; namespace ynn)",

@@ -40,7 +40,7 @@ perl -0pi -e 's|(    defines = if_cuda\(\["GOOGLE_CUDA=1"\]\) \+ if_rocm\(\["TEN
 perl -0pi -e 's|(        "\@local_config_sycl//sycl:sycl_headers",\n    \]\))|$1 + if_macos([\n        # keep sorted\n        "//xla/backends/gpu/runtime:thunk_executor",\n        "//xla/service/gpu:gpu_compiler",\n        "//xla/service/gpu:gpu_executable",\n        "//xla/service/gpu:gpu_executable_buffer_allocator",\n        "//xla/service/gpu:stream_executor_util",\n    ])|' $B/xla/pjrt/gpu/BUILD
 
 # 3. C API shim: platform macro and topology id/name.
-perl -0pi -e 's|(#elif TENSORFLOW_USE_SYCL\n#define PJRT_GPU_PLUGIN_PLATFORM_NAME "ONEAPI"\n)|$1#elif TENSORFLOW_USE_METAL\n#define PJRT_GPU_PLUGIN_PLATFORM_NAME "METAL"\n|' $B/xla/pjrt/c/pjrt_c_api_gpu_internal.cc
+perl -0pi -e 's|(#elif TENSORFLOW_USE_SYCL\n(?://.*\n)*#define PJRT_GPU_PLUGIN_PLATFORM_NAME "(?:ONEAPI\|SYCL)"\n)|$1#elif TENSORFLOW_USE_METAL\n#define PJRT_GPU_PLUGIN_PLATFORM_NAME "METAL"\n|' $B/xla/pjrt/c/pjrt_c_api_gpu_internal.cc
 perl -0pi -e 's|(    platform_name = xla::OneapiName\(\);\n  \})|$1 else if (plugin_platform == "METAL") {\n    platform_id = xla::MetalId();\n    platform_name = xla::MetalName();\n  }|' $B/xla/pjrt/c/pjrt_c_api_gpu_internal.cc
 perl -0pi -e 's|(        \]\) \+ if_sycl_is_configured\(\["TENSORFLOW_USE_SYCL=1"\]\)\n    \))|        ]) + if_sycl_is_configured(["TENSORFLOW_USE_SYCL=1"]) +\n        if_macos(["TENSORFLOW_USE_METAL=1"])\n    )|' $B/xla/pjrt/c/BUILD
 perl -0pi -e 's|(load\("//xla/tsl/platform:rules_cc.bzl", "cc_library"\)\n)|$1load("//xla/tsl:tsl.bzl", "if_macos")\n|' $B/xla/pjrt/c/BUILD

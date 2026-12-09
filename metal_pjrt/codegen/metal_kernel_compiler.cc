@@ -10,7 +10,9 @@
 #include <vector>
 
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
+#include "absl/types/optional_ref.h"
 #include "absl/strings/str_cat.h"
 #include "llvm/ADT/SmallVector.h"
 #include "llvm/ExecutionEngine/Orc/ThreadSafeModule.h"
@@ -26,6 +28,8 @@
 #include "mlir/IR/OwningOpRef.h"
 #include "mlir/Pass/PassManager.h"
 #include "xla/backends/gpu/codegen/emitters/mlir_kernel_emitter.h"
+#include "xla/backends/gpu/codegen/kernels/ptx_custom_kernel.h"
+#include "xla/backends/gpu/runtime/custom_kernel_thunk.h"
 #include "xla/codegen/emitters/ir/xla_ops.h"
 #include "xla/codegen/emitters/transforms/pass_pipelines.h"
 #include "xla/tsl/framework/mlir/status_scoped_diagnostic_handler.h"
@@ -124,48 +128,103 @@ MetalKernelCompiler::MetalKernelCompiler(
     xla::gpu::LlvmIrCompiler llvm_compiler,
     const stream_executor::DeviceDescription& device_info,
     const xla::DebugOptions& debug_options,
-    tsl::thread::ThreadPool* thread_pool)
+    const xla::GpuTopology& gpu_topology, llvm::Triple target_triple,
+    std::string data_layout, tsl::thread::ThreadPool* thread_pool)
     : thread_pool_(thread_pool),
+      device_info_(device_info),
+      gpu_topology_(gpu_topology),
       inner_(
           [this, llvm_compiler = std::move(llvm_compiler)](
               llvm::Module& module,
+              absl::optional_ref<const xla::gpu::GpuKernelSpec> spec,
+              absl::string_view kernel_fingerprint,
               const stream_executor::DeviceDescription& descr,
               const xla::DebugOptions& opts) mutable
               -> absl::StatusOr<std::vector<uint8_t>> {
             if (pre_optimization_hook()) pre_optimization_hook()(module);
-            return llvm_compiler(module, descr, opts);
+            return llvm_compiler(module, spec, kernel_fingerprint, descr,
+                                 opts);
           },
-          device_info, debug_options, thread_pool) {}
+          device_info, debug_options, gpu_topology, std::move(target_triple),
+          std::move(data_layout), /*thread_pool=*/nullptr) {}
 
-xla::Future<std::unique_ptr<xla::gpu::Thunk>> MetalKernelCompiler::Compile(
-    xla::gpu::Thunk::ThunkInfo thunk_info, xla::LlvmKernelSource kernel_source,
-    const std::string& sanitized_kernel_name,
-    const xla::emitters::KernelArguments& kernel_arguments,
-    const xla::gpu::LaunchDimensions& launch_dimensions) {
-  return inner_.Compile(std::move(thunk_info), std::move(kernel_source),
-                        sanitized_kernel_name, kernel_arguments,
-                        launch_dimensions);
+absl::StatusOr<std::vector<uint8_t>> MetalKernelCompiler::CompileMlirImpl(
+    const xla::gpu::GpuKernelSpec& spec, xla::MlirKernelSource source,
+    absl::string_view fingerprint,
+    xla::gpu::BorrowedMlirContext borrowed_context,
+    const xla::HloModule& hlo_module, int unroll_factor) {
+  // `borrowed_context` owns the MLIRContext that `source` lives in (when
+  // set); keep it until the MSL is out, as CubinCustomKernelCompiler does.
+  ABSL_ASSIGN_OR_RETURN(
+      xla::LlvmKernelSource stub,
+      CompileMlirToMsl(device_info_, hlo_module, std::string(spec.name()),
+                       unroll_factor, std::move(source)));
+  borrowed_context.reset();
+  // inner_ has no thread pool, so the future is ready.
+  return inner_.CompileToTargetBinary(std::move(stub), fingerprint, spec)
+      .Await();
 }
 
-xla::Future<xla::LlvmKernelSource> MetalKernelCompiler::CompileMlirToLlvm(
-    const stream_executor::DeviceDescription& device,
-    const xla::HloModule& hlo_module, const std::string& entry_function_name,
-    int unroll_factor, xla::MlirKernelSource source,
-    xla::gpu::BorrowedMlirContext borrowed_context) {
+absl::StatusOr<std::unique_ptr<xla::gpu::Thunk>>
+MetalKernelCompiler::CompileImpl(xla::gpu::Thunk::ThunkInfo thunk_info,
+                                 xla::gpu::MlirKernelDefinition kernel_def,
+                                 absl::string_view fingerprint,
+                                 xla::gpu::BorrowedMlirContext borrowed_context,
+                                 const xla::HloModule& hlo_module,
+                                 int unroll_factor) {
+  const xla::gpu::GpuKernelSpec spec = kernel_def.spec();
+  ABSL_ASSIGN_OR_RETURN(
+      std::vector<uint8_t> binary,
+      CompileMlirImpl(spec, std::move(kernel_def).TakeSource(), fingerprint,
+                      std::move(borrowed_context), hlo_module, unroll_factor));
+  ABSL_ASSIGN_OR_RETURN(
+      xla::gpu::CustomKernel custom_kernel,
+      xla::gpu::kernel::CreateOwnedCubinCustomKernel(spec, std::move(binary)));
+  return std::make_unique<xla::gpu::CustomKernelThunk>(
+      std::move(thunk_info), std::move(custom_kernel), spec.kernel_arguments(),
+      gpu_topology_.num_devices_per_process(), spec.use_pdl(),
+      std::vector<int64_t>{}, spec.tma_metadata());
+}
+
+xla::Future<std::unique_ptr<xla::gpu::Thunk>> MetalKernelCompiler::Compile(
+    xla::gpu::Thunk::ThunkInfo thunk_info,
+    xla::gpu::MlirKernelDefinition kernel_def, absl::string_view fingerprint,
+    xla::gpu::BorrowedMlirContext borrowed_context,
+    const xla::HloModule& hlo_module, int unroll_factor) {
   if (!thread_pool_) {
-    return CompileMlirToMsl(device, hlo_module, entry_function_name,
-                            unroll_factor, std::move(source));
+    return CompileImpl(std::move(thunk_info), std::move(kernel_def),
+                       fingerprint, std::move(borrowed_context), hlo_module,
+                       unroll_factor);
   }
-  // `borrowed_context` owns the MLIRContext that `source` lives in; keep it
-  // alive until the lowering is done (as CubinCustomKernelCompiler does).
   return xla::MakeFutureOn(
       *thread_pool_->AsExecutor(),
-      [source = std::move(source), device, &hlo_module, entry_function_name,
-       unroll_factor,
-       borrowed_context = std::move(borrowed_context)]() mutable {
-        return CompileMlirToMsl(device, hlo_module, entry_function_name,
-                                unroll_factor, std::move(source));
+      [this, thunk_info = std::move(thunk_info),
+       kernel_def = std::move(kernel_def),
+       fingerprint = std::string(fingerprint),
+       borrowed_context = std::move(borrowed_context), &hlo_module,
+       unroll_factor]() mutable {
+        return CompileImpl(std::move(thunk_info), std::move(kernel_def),
+                           fingerprint, std::move(borrowed_context),
+                           hlo_module, unroll_factor);
       });
+}
+
+xla::Future<std::vector<uint8_t>> MetalKernelCompiler::CompileToTargetBinary(
+    xla::gpu::MlirKernelDefinition kernel_def, absl::string_view fingerprint,
+    xla::gpu::BorrowedMlirContext borrowed_context,
+    const xla::HloModule& hlo_module, int unroll_factor) {
+  auto run = [this, kernel_def = std::move(kernel_def),
+              fingerprint = std::string(fingerprint),
+              borrowed_context = std::move(borrowed_context), &hlo_module,
+              unroll_factor]() mutable
+      -> absl::StatusOr<std::vector<uint8_t>> {
+    const xla::gpu::GpuKernelSpec spec = kernel_def.spec();
+    return CompileMlirImpl(spec, std::move(kernel_def).TakeSource(),
+                           fingerprint, std::move(borrowed_context),
+                           hlo_module, unroll_factor);
+  };
+  if (!thread_pool_) return run();
+  return xla::MakeFutureOn(*thread_pool_->AsExecutor(), std::move(run));
 }
 
 xla::Future<xla::gpu::TritonWrapperResult>
@@ -183,8 +242,10 @@ MetalKernelCompiler::CompileTritonToLlvm(
 }
 
 xla::Future<std::vector<uint8_t>> MetalKernelCompiler::CompileToTargetBinary(
-    xla::LlvmKernelSource kernel_source) {
-  return inner_.CompileToTargetBinary(std::move(kernel_source));
+    xla::LlvmKernelSource kernel_source, absl::string_view fingerprint,
+    std::optional<xla::gpu::GpuKernelSpec> kernel_spec) {
+  return inner_.CompileToTargetBinary(std::move(kernel_source), fingerprint,
+                                      std::move(kernel_spec));
 }
 
 }  // namespace metal_pjrt::codegen

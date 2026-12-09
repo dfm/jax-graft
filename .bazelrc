@@ -1,8 +1,9 @@
-# Mirrors the flags jax-ml/jax uses for macOS arm64 builds (jax-v0.11.2), so
+# Mirrors the flags jax-ml/jax uses for macOS arm64 builds (jax-v0.12.1), so
 # that action keys have a chance of hitting JAX's public read-only cache, plus
 # resource limits tuned for an 8 GB Apple Silicon laptop.
 
 common --enable_bzlmod --noenable_workspace
+common --incompatible_autoload_externally=+@rules_cc,+@rules_java,+@rules_python,+@rules_shell
 common --check_direct_dependencies=warning
 common --incompatible_disallow_empty_glob=false
 common --announce_rc
@@ -13,12 +14,11 @@ common --incompatible_enable_cc_toolchain_resolution
 common --incompatible_default_to_explicit_init_py
 common --repo_env USE_HERMETIC_CC_TOOLCHAIN=1
 common --http_timeout_scaling=3
-common --features=-external_include_paths
-common --host_features=-external_include_paths
 
 common:clang_local --noincompatible_enable_cc_toolchain_resolution
 common:clang_local --@rules_ml_toolchain//common:enable_hermetic_cc=False
 common:clang_local --repo_env USE_HERMETIC_CC_TOOLCHAIN=0
+common:clang_local --@llvm-project//llvm:use_libunwind_for_eh_frame_registration=False
 
 common --define=grpc_no_ares=true
 common --define=tsl_link_protobuf=true
@@ -42,6 +42,9 @@ common:macos --apple_platform_type=macos
 # The deployment target the wheel is tagged with (macosx_26_0); without it the
 # dylib's LC_BUILD_VERSION minos is the SDK's (26.5).
 common:macos --macos_minimum_os=26.0
+# Tools built for the build itself too: Xcode 26.6 otherwise targets an old
+# macOS for them, where aligned operator new is unavailable (riegeli).
+common:macos --host_macos_minimum_os=26.0
 common:macos --linkopt=-Wl,-undefined,dynamic_lookup
 common:macos --host_linkopt=-Wl,-undefined,dynamic_lookup
 common:macos --config=clang_local
@@ -50,15 +53,14 @@ common:macos --crosstool_top=@local_config_apple_cc//:toolchain
 common:macos --host_crosstool_top=@local_config_apple_cc//:toolchain
 common:macos --repo_env=APPLE_SUPPORT_LAYERING_CHECK_BETA=0
 common:macos --config=clang
+common:macos --cxxopt=-std=c++20
+common:macos --host_cxxopt=-std=c++20
 
 common:posix --copt=-fvisibility=hidden
 common:posix --copt=-Wno-sign-compare
-common:posix --cxxopt=-std=c++17
-common:posix --host_cxxopt=-std=c++17
 
 common:clang --copt=-Wno-gnu-offsetof-extensions
 common:clang --copt=-Qunused-arguments
-common:clang --copt=-Werror=mismatched-tags
 common:clang --copt=-Wno-error=c23-extensions
 
 # No CUDA/ROCm/NCCL anywhere.

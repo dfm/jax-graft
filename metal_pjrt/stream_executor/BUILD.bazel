@@ -1,6 +1,7 @@
 # Copyright 2026 The jax-graft Authors
 # SPDX-License-Identifier: Apache-2.0
 
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
 load("//metal_pjrt:device_test.bzl", "DEVICE_TEST_TAGS")
 
 package(default_visibility = ["//visibility:public"])

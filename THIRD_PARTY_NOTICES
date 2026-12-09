@@ -342,7 +342,6 @@ third_party/notices_manifest.json; do not edit below this line)
   Shardy: Apache-2.0
   Slinky: MIT
   Snappy: BSD-3-Clause
-  SQLite: blessing (public domain)
   StableHLO: Apache-2.0
   Triton: MIT
   utf8_range (in Protocol Buffers): MIT
@@ -355,8 +354,8 @@ third_party/notices_manifest.json; do not edit below this line)
 XLA (including TSL) (https://github.com/openxla/xla)
 -------------------------------------------------------------------------------
 
-Version: commit 91888df6ce85102c30220e41d952065925e10886 (the XLA of jaxlib
-  0.11.2), with the patches in third_party/xla/patches of this repository
+Version: commit 97b8433b3ed82b78b742f751d2c7f510e5d78d25 (the XLA of jaxlib
+  0.12.1), with the patches in third_party/xla/patches of this repository
 License: Apache-2.0
 Used by: the plugin is built on XLA's GPU compiler, runtime and PJRT C API
   layer
@@ -573,7 +572,7 @@ Note: Copyright The OpenXLA Authors and The TensorFlow Authors. TSL, the
 LLVM and MLIR (https://github.com/llvm/llvm-project)
 -------------------------------------------------------------------------------
 
-Version: commit 7024b9e1b423b3c3c6ac76ab6a73cb2c9e4ef842 (24.0.0git), with
+Version: commit c03c4571b1b00894a559a265baefe1924db73a27 (24.0.0git), with
   XLA's build patches (third_party/llvm in XLA)
 License: Apache-2.0 WITH LLVM-exception
 Used by: XLA, StableHLO, Shardy and Triton (MLIR dialects and passes, LLVM IR
@@ -1608,7 +1607,7 @@ Used by: the plugin, XLA and most of XLA's dependencies
 BoringSSL (https://boringssl.googlesource.com/boringssl)
 -------------------------------------------------------------------------------
 
-Version: 0.20250818.0
+Version: 0.20260616.0
 License: Apache-2.0
 Used by: XLA's TSL platform layer and Riegeli (SHA-256 and other digests)
 
@@ -1857,7 +1856,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Brotli (https://github.com/google/brotli)
 -------------------------------------------------------------------------------
 
-Version: 1.1.0
+Version: commit 7b93874da36fe4420a18fb105321e8c27d5ef078
 License: MIT
 Used by: Riegeli (compression)
 
@@ -1888,7 +1887,7 @@ THE SOFTWARE.
 cpuinfo (https://github.com/pytorch/cpuinfo)
 -------------------------------------------------------------------------------
 
-Version: commit 8ce83db858065145192c97af90cb668ad72a12e9
+Version: commit 731932997e55e84900e6f95aefb6edd167b0edcc
 License: BSD-2-Clause
 Used by: YNNPACK (CPU feature detection)
 
@@ -1991,7 +1990,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Eigen (https://gitlab.com/libeigen/eigen)
 -------------------------------------------------------------------------------
 
-Version: commit ea13a98decd497a8c5588fb5de71b57bcf10d864 (5.0.1-dev),
+Version: commit 48f0b66cb2c41a392f88be7485205f71b97b1a16 (5.0.1-dev),
   unmodified
 Source:
   https://gitlab.com/libeigen/eigen/-/archive/ea13a98decd497a8c5588fb5de71b57bcf10d864/eigen-ea13a98decd497a8c5588fb5de71b57bcf10d864.tar.gz
@@ -2008,12 +2007,23 @@ Note: Eigen is MPL-2.0; the Source line above is the exact source code of the
 
 [license: COPYING.README]
 
-Eigen is primarily MPL2 licensed. See COPYING.MPL2 and these links:
-  http://www.mozilla.org/MPL/2.0/
-  http://www.mozilla.org/MPL/2.0/FAQ.html
+Eigen is primarily licensed under the Mozilla Public License 2.0.
+See LICENSE, COPYING.MPL2, and these links:
+  https://www.mozilla.org/MPL/2.0/
+  https://www.mozilla.org/MPL/2.0/FAQ.html
 
-Some files contain third-party code under BSD, LGPL, Apache, or other
-MPL2-compatible licenses, hence the other COPYING.* files here.
+Some files contain third-party code under permissive or otherwise
+MPL2-compatible licenses, hence the other COPYING.* files here. These
+include Apache-2.0, BSD-style notices, the MINPACK license, the MORSE
+CMake module BSD-style notice in cmake/MORSE-Copyright.txt, and the LAPACK
+license (BSD-3-Clause-Open-MPI) of the netlib BLAS test programs in
+blas/testing/ and the LAPACK timer stubs and test script in lapack/.
+
+The Riccati module (contrib/Eigen/Riccati) incorporates code adapted from
+SciPy (BSD-3-Clause) and LAPACK (BSD-3-Clause-Open-MPI). Binary
+redistributions of software that uses it must reproduce the copyright
+notices, conditions and disclaimers in
+contrib/Eigen/src/Riccati/DiscreteAlgebraicRiccatiSolver.h.
 
 Note that some optional external dependencies (e.g. FFTW, MPFR C++)
 are distributed under different licenses, including the GPL. Refer to
@@ -2059,7 +2069,7 @@ Mozilla Public License Version 2.0
     means any form of the work other than Source Code Form.
 
 1.7. "Larger Work"
-    means a work that combines Covered Software with other material, in 
+    means a work that combines Covered Software with other material, in
     a separate file or files, that is not Covered Software.
 
 1.8. "License"
@@ -3567,7 +3577,7 @@ Used by: XLA and TSL (the float8, float6, float4 and intN scalar types; headers
 Protocol Buffers (https://github.com/protocolbuffers/protobuf)
 -------------------------------------------------------------------------------
 
-Version: 32.1, with the patches in third_party/protobuf of this repository
+Version: 35.1, with the patches in third_party/protobuf of this repository
 License: BSD-3-Clause
 Used by: XLA, TSL and Riegeli
 
@@ -3881,7 +3891,7 @@ Used by: XLA (record files for large protos)
 Shardy (https://github.com/openxla/shardy)
 -------------------------------------------------------------------------------
 
-Version: commit c3d100208411df3ec0e5828f3dd4ca46b256551e, with XLA's
+Version: commit 57fffc23dfdf139b80013ad681701cee59c22f96, with XLA's
   third_party/shardy patch
 License: Apache-2.0
 Used by: XLA (sharding dialect and propagation)
@@ -4095,7 +4105,7 @@ Used by: XLA (sharding dialect and propagation)
 Slinky (https://github.com/dsharlet/slinky)
 -------------------------------------------------------------------------------
 
-Version: commit 2c9e129fc82215530af851cfd8d3094de0519241
+Version: commit 713283a0e7c9968e15b33df80feba7337cb19de1
 License: MIT
 Used by: YNNPACK
 Note: slinky/base/atomic_wait.h is adapted from
@@ -4158,7 +4168,7 @@ THE SOFTWARE.
 Snappy (https://github.com/google/snappy)
 -------------------------------------------------------------------------------
 
-Version: 1.2.1
+Version: 1.2.2
 License: BSD-3-Clause
 Used by: XLA's TSL platform layer and Riegeli
 
@@ -4221,32 +4231,10 @@ Some of the benchmark data in testdata/ is licensed differently:
 
 
 -------------------------------------------------------------------------------
-SQLite (https://sqlite.org)
--------------------------------------------------------------------------------
-
-Version: 3.53.2 (amalgamation 3530200)
-License: blessing (public domain)
-Used by: XLA (xla/service)
-Note: SQLite is in the public domain; the amalgamation ships no license file,
-  and the notice below is the one its sources carry.
-
-[license: sqlite3.h, lines 2-9]
-
-** 2001-09-15
-**
-** The author disclaims copyright to this source code.  In place of
-** a legal notice, here is a blessing:
-**
-**    May you do good and not evil.
-**    May you find forgiveness for yourself and forgive others.
-**    May you share freely, never taking more than you give.
-
-
--------------------------------------------------------------------------------
 StableHLO (https://github.com/openxla/stablehlo)
 -------------------------------------------------------------------------------
 
-Version: commit 639335932274930617d9724fb25ec9f2f52c5e40, with XLA's
+Version: commit dc47f8376b3f31b1009860083efe615ca7810928, with XLA's
   third_party/stablehlo patch
 License: Apache-2.0
 Used by: XLA and the plugin (the StableHLO, CHLO and VHLO dialects JAX programs
@@ -4461,7 +4449,7 @@ Used by: XLA and the plugin (the StableHLO, CHLO and VHLO dialects JAX programs
 Triton (https://github.com/triton-lang/triton)
 -------------------------------------------------------------------------------
 
-Version: commit a77e7c793abc0d0c923a9afb275058e2fe57a198, with XLA's
+Version: commit f8cddb947b471d6902a39f62d0894d1e552e5e75, with XLA's
   third_party/triton patches
 License: MIT
 Used by: XLA's GPU backend (Triton MLIR dialects, passes and LLVM lowering)
@@ -4497,10 +4485,10 @@ Note: Files of Triton's AMD and NVIDIA backends (third_party/amd,
 * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 */
 
-[license: third_party/amd/include/TritonAMDGPUToLLVM/GCNAsmFormat.h, lines 1-22]
+[license: third_party/amd/include/Dialect/TritonAMDGPU/IR/TritonAMDGPUDialect.td, lines 1-22]
 
 /*
- * Copyright (c) 2023, Advanced Micro Devices, Inc. All rights reserved.
+ * Copyright (c) 2024, Advanced Micro Devices, Inc. All rights reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining
  * a copy of this software and associated documentation files
@@ -4552,7 +4540,7 @@ Note: Files of Triton's AMD and NVIDIA backends (third_party/amd,
 utf8_range (in Protocol Buffers) (https://github.com/protocolbuffers/protobuf/tree/main/third_party/utf8_range)
 -------------------------------------------------------------------------------
 
-Version: as vendored in protobuf 32.1 (third_party/utf8_range)
+Version: as vendored in protobuf 35.1 (third_party/utf8_range)
 License: MIT
 Used by: Protocol Buffers (UTF-8 validation)
 
@@ -4586,7 +4574,7 @@ SOFTWARE.
 XNNPACK (YNNPACK) (https://github.com/google/XNNPACK)
 -------------------------------------------------------------------------------
 
-Version: commit d89ef6669a14db203b3b7935b1b3862cb63fb6df
+Version: commit 7baca675bedab9b8a835deb0a3148f9a3364788c
 License: BSD-3-Clause
 Used by: XLA's CPU backend (the YNNPACK kernels and subgraph runtime in the
   ynnpack directory; no other XNNPACK code is linked)

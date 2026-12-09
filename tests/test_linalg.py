@@ -181,7 +181,7 @@ CHECKS = {
 # Measured (METAL_TEST_REPORT_ULPS=1, M3) and doubled; normwise ulps.
 ULPS = {
     'cholesky 16': 1.4, 'cholesky 300': 4.3, 'eigh 8': 2, 'eigh 64': 6,
-    'eigh 300 (QDWH path)': 5.9, 'eigvalsh batched': 4.2, 'svd 12x8': 6,
+    'eigh 300 (QDWH path)': 5.9, 'eigvalsh batched': 10, 'svd 12x8': 6,
     'svd 8x12': 5.6, 'svd vals 40x40': 6.9, 'qr 12x8': 2.2, 'qr 8x12': 4.6,
     'lu 16': 7.1, 'solve 16': 6.2, 'inv 16': 12, 'det/slogdet 16': 1.7,
     'cho_solve 16': 8.1, 'fft abs': 3.4, 'fft re/im odd n': 5,

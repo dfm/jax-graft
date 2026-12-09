@@ -5,8 +5,8 @@ installing and using the plugin, see the README.
 
 ## Layout
 
-- `MODULE.bazel`, `.bazelrc`: Bazel 8 / bzlmod, mirroring jax-ml/jax at
-  `jax-v0.11.2` and the same XLA commit (`third_party/PINS.md` lists the
+- `MODULE.bazel`, `.bazelrc`: Bazel 9 / bzlmod, mirroring jax-ml/jax at
+  `jax-v0.12.1` and the same XLA commit (`third_party/PINS.md` lists the
   pins and how to move them).
 - `third_party/`: patches copied from JAX (abseil, protobuf, grpc) and
   the plugin's XLA patches (`third_party/xla/patches`).
@@ -74,7 +74,7 @@ dylib from `bazel-bin` into `core/metal_pjrt_core/`.
 (`jax_grid.py` fetches them itself):
 
 ```
-git clone --depth 1 --branch jax-v0.11.2 https://github.com/jax-ml/jax ~/.cache/metal-pjrt/jax-tests
+git clone --depth 1 --branch jax-v0.12.1 https://github.com/jax-ml/jax ~/.cache/metal-pjrt/jax-tests
 uv pip install --python .venv/bin/python absl-py hypothesis   # or .venv/bin/python -m pip install
 ```
 

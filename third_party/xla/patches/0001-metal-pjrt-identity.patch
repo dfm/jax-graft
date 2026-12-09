@@ -1,6 +1,6 @@
 diff -ruN a/xla/pjrt/c/BUILD b/xla/pjrt/c/BUILD
---- a/xla/pjrt/c/BUILD	2026-09-28 07:43:44
-+++ b/xla/pjrt/c/BUILD	2026-09-28 07:43:44
+--- a/xla/pjrt/c/BUILD	2026-12-09 14:36:54
++++ b/xla/pjrt/c/BUILD	2026-12-09 14:36:54
 @@ -34,6 +34,7 @@
      "internal_visibility",
  )
@@ -9,7 +9,7 @@ diff -ruN a/xla/pjrt/c/BUILD b/xla/pjrt/c/BUILD
  load(
      "//xla/tsl/platform/default:cuda_build_defs.bzl",
      "if_cuda_is_configured",
-@@ -629,7 +630,8 @@
+@@ -661,7 +662,8 @@
      local_defines = (
          if_cuda_is_configured(["GOOGLE_CUDA=1"]) + if_rocm_is_configured([
              "TENSORFLOW_USE_ROCM=1",
@@ -20,19 +20,19 @@ diff -ruN a/xla/pjrt/c/BUILD b/xla/pjrt/c/BUILD
      visibility = ["//visibility:public"],
      deps = [
 diff -ruN a/xla/pjrt/c/pjrt_c_api_gpu_internal.cc b/xla/pjrt/c/pjrt_c_api_gpu_internal.cc
---- a/xla/pjrt/c/pjrt_c_api_gpu_internal.cc	2026-09-28 07:43:44
-+++ b/xla/pjrt/c/pjrt_c_api_gpu_internal.cc	2026-09-28 07:43:44
-@@ -85,6 +85,8 @@
- #define PJRT_GPU_PLUGIN_PLATFORM_NAME "ROCM"
- #elif TENSORFLOW_USE_SYCL
- #define PJRT_GPU_PLUGIN_PLATFORM_NAME "ONEAPI"
+--- a/xla/pjrt/c/pjrt_c_api_gpu_internal.cc	2026-12-09 14:36:54
++++ b/xla/pjrt/c/pjrt_c_api_gpu_internal.cc	2026-12-09 14:36:54
+@@ -88,6 +88,8 @@
+ // TODO(Intel-tf)  this will be changed to ONEAPI
+ // when the SYCL backend has been renamed to ONEAPI.
+ #define PJRT_GPU_PLUGIN_PLATFORM_NAME "SYCL"
 +#elif TENSORFLOW_USE_METAL
 +#define PJRT_GPU_PLUGIN_PLATFORM_NAME "METAL"
  #else
  #define PJRT_GPU_PLUGIN_PLATFORM_NAME "CUDA"
  #endif
-@@ -340,6 +342,9 @@
-   } else if (plugin_platform == "ONEAPI") {
+@@ -380,6 +382,9 @@
+   } else if (plugin_platform == "SYCL") {
      platform_id = xla::OneapiId();
      platform_name = xla::OneapiName();
 +  } else if (plugin_platform == "METAL") {
@@ -42,27 +42,27 @@ diff -ruN a/xla/pjrt/c/pjrt_c_api_gpu_internal.cc b/xla/pjrt/c/pjrt_c_api_gpu_in
      platform_id = xla::CudaId();
      platform_name = xla::CudaName();
 diff -ruN a/xla/pjrt/gpu/BUILD b/xla/pjrt/gpu/BUILD
---- a/xla/pjrt/gpu/BUILD	2026-09-28 07:43:44
-+++ b/xla/pjrt/gpu/BUILD	2026-09-28 07:43:44
-@@ -20,7 +20,7 @@
- load("//xla/pjrt/gpu:package_groups.bzl", "xla_gpu_internal_packages")
+--- a/xla/pjrt/gpu/BUILD	2026-12-09 14:36:54
++++ b/xla/pjrt/gpu/BUILD	2026-12-09 14:36:54
+@@ -21,7 +21,7 @@
  load("//xla/stream_executor:build_defs.bzl", "if_cuda_or_rocm")
  load("//xla/tests:build_defs.bzl", "xla_test")
+ load("//xla/tools:source_hash.bzl", "source_hash")
 -load("//xla/tsl:tsl.bzl", "if_google", "internal_visibility")
 +load("//xla/tsl:tsl.bzl", "if_google", "if_macos", "internal_visibility")
  load("//xla/tsl:tsl.default.bzl", "get_compatible_with_libtpu_portable", "get_compatible_with_portable")
  load(
      "//xla/tsl/platform:build_config.bzl",
-@@ -76,7 +76,7 @@
+@@ -159,7 +159,7 @@
      hdrs = ["se_gpu_pjrt_client.h"],
      defines = if_cuda(["GOOGLE_CUDA=1"]) + if_rocm(["TENSORFLOW_USE_ROCM=1"]) + if_sycl([
          "TENSORFLOW_USE_SYCL=1",
 -    ]),
 +    ]) + if_macos(["TENSORFLOW_USE_METAL=1"]),
      deps = [
-         ":gpu_helpers",
-         ":gpu_metrics",
-@@ -247,6 +247,13 @@
+         ":allocator_config",
+         ":cross_host_transfer_clique_key",
+@@ -297,6 +297,13 @@
          "//xla/service/gpu:gpu_executable_buffer_allocator",
          "//xla/service/gpu:stream_executor_util",
          "@local_config_sycl//sycl:sycl_headers",
@@ -77,10 +77,10 @@ diff -ruN a/xla/pjrt/gpu/BUILD b/xla/pjrt/gpu/BUILD
  )
  
 diff -ruN a/xla/pjrt/gpu/se_gpu_pjrt_client.cc b/xla/pjrt/gpu/se_gpu_pjrt_client.cc
---- a/xla/pjrt/gpu/se_gpu_pjrt_client.cc	2026-09-28 07:43:44
-+++ b/xla/pjrt/gpu/se_gpu_pjrt_client.cc	2026-09-28 07:43:44
-@@ -145,7 +145,7 @@
- #include "tsl/profiler/lib/traceme.h"
+--- a/xla/pjrt/gpu/se_gpu_pjrt_client.cc	2026-12-09 14:36:54
++++ b/xla/pjrt/gpu/se_gpu_pjrt_client.cc	2026-12-09 14:36:54
+@@ -147,7 +147,7 @@
+ #include "xla/xla_data.pb.h"
  
  #if defined(GOOGLE_CUDA) || defined(TENSORFLOW_USE_ROCM) || \
 -    defined(TENSORFLOW_USE_SYCL)
@@ -88,7 +88,7 @@ diff -ruN a/xla/pjrt/gpu/se_gpu_pjrt_client.cc b/xla/pjrt/gpu/se_gpu_pjrt_client
  #include "xla/backends/gpu/runtime/thunk_executor.h"
  #include "xla/debug_options_flags.h"
  #include "xla/hlo/ir/hlo_input_output_alias_config.h"
-@@ -1192,7 +1192,7 @@
+@@ -1266,7 +1266,7 @@
  void StreamExecutorGpuRawClient::RecordMemoryStats(
      LocalDeviceState* local_device_state) {
  #if defined(GOOGLE_CUDA) || defined(TENSORFLOW_USE_ROCM) || \
@@ -97,7 +97,7 @@ diff -ruN a/xla/pjrt/gpu/se_gpu_pjrt_client.cc b/xla/pjrt/gpu/se_gpu_pjrt_client
    int64_t free_memory, total_memory;
    if (local_device_state != nullptr) {
      se::StreamExecutor* executor = local_device_state->executor();
-@@ -1875,6 +1875,8 @@
+@@ -2161,6 +2161,8 @@
    auto pjrt_platform_name = xla::RocmName();
  #elif TENSORFLOW_USE_SYCL
    auto pjrt_platform_name = xla::OneapiName();
@@ -106,7 +106,7 @@ diff -ruN a/xla/pjrt/gpu/se_gpu_pjrt_client.cc b/xla/pjrt/gpu/se_gpu_pjrt_client
  #else   // TENSORFLOW_USE_ROCM
    auto pjrt_platform_name = xla::CudaName();
  #endif  // TENSORFLOW_USE_ROCM
-@@ -2055,6 +2057,8 @@
+@@ -2350,6 +2352,8 @@
    auto platform_name = RocmName();
  #elif TENSORFLOW_USE_SYCL
    auto platform_name = SyclName();
@@ -115,7 +115,7 @@ diff -ruN a/xla/pjrt/gpu/se_gpu_pjrt_client.cc b/xla/pjrt/gpu/se_gpu_pjrt_client
  #else   // TENSORFLOW_USE_ROCM
    auto platform_name = CudaName();
  #endif  // TENSORFLOW_USE_ROCM
-@@ -2115,6 +2119,8 @@
+@@ -2424,6 +2428,8 @@
    auto platform_name = xla::RocmName();
  #elif TENSORFLOW_USE_SYCL
    auto platform_name = xla::SyclName();
@@ -124,7 +124,7 @@ diff -ruN a/xla/pjrt/gpu/se_gpu_pjrt_client.cc b/xla/pjrt/gpu/se_gpu_pjrt_client
  #else   // TENSORFLOW_USE_ROCM
    auto platform_name = xla::CudaName();
  #endif  // TENSORFLOW_USE_ROCM
-@@ -2128,7 +2134,7 @@
+@@ -2437,7 +2443,7 @@
  }
  
  #if defined(GOOGLE_CUDA) || defined(TENSORFLOW_USE_ROCM) || \
@@ -134,9 +134,9 @@ diff -ruN a/xla/pjrt/gpu/se_gpu_pjrt_client.cc b/xla/pjrt/gpu/se_gpu_pjrt_client
  static absl::StatusOr<PjRtStreamExecutorExecutionOutput> RunGpuAsync(
      LocalExecutable& exec, PjRtStreamExecutorRawClient* raw_client,
 diff -ruN a/xla/pjrt/pjrt_compiler.h b/xla/pjrt/pjrt_compiler.h
---- a/xla/pjrt/pjrt_compiler.h	2026-09-28 07:43:44
-+++ b/xla/pjrt/pjrt_compiler.h	2026-09-28 07:43:44
-@@ -103,6 +103,13 @@
+--- a/xla/pjrt/pjrt_compiler.h	2026-12-09 14:36:54
++++ b/xla/pjrt/pjrt_compiler.h	2026-12-09 14:36:54
+@@ -107,6 +107,13 @@
  // TODO(intel-tf): Remove this function once Jaxlib is updated to use
  // OneapId() instead of SyclId()
  inline PjRtPlatformId SyclId() { return OneapiId(); }
@@ -150,7 +150,7 @@ diff -ruN a/xla/pjrt/pjrt_compiler.h b/xla/pjrt/pjrt_compiler.h
  inline PjRtPlatformId TpuId() {
    static const PjRtPlatformId kTpuId = tsl::Fingerprint64(TpuName());
    return kTpuId;
-@@ -492,7 +499,8 @@
+@@ -577,7 +584,8 @@
  // Returns true if it's GPU id.
  inline bool IsGpuId(PjRtPlatformId platform_id) {
    return platform_id == xla::CudaId() || platform_id == xla::RocmId() ||
@@ -161,8 +161,8 @@ diff -ruN a/xla/pjrt/pjrt_compiler.h b/xla/pjrt/pjrt_compiler.h
  
  // Returns true if it's CPU id.
 diff -ruN a/xla/service/BUILD b/xla/service/BUILD
---- a/xla/service/BUILD	2026-09-28 07:43:44
-+++ b/xla/service/BUILD	2026-09-28 07:43:44
+--- a/xla/service/BUILD	2026-12-09 14:36:54
++++ b/xla/service/BUILD	2026-12-09 14:36:54
 @@ -2,6 +2,7 @@
  #   XLA service implementation.
  
@@ -171,7 +171,7 @@ diff -ruN a/xla/service/BUILD b/xla/service/BUILD
  load("@local_config_cuda//cuda:build_defs.bzl", "if_cuda")
  load("@local_config_rocm//rocm:build_defs.bzl", "if_rocm", "if_rocm_is_configured")
  load("@local_config_sycl//sycl:build_defs.bzl", "if_sycl", "if_sycl_is_configured")
-@@ -1018,7 +1019,7 @@
+@@ -1043,7 +1044,7 @@
      hdrs = ["platform_util.h"],
      local_defines = if_rocm(["TENSORFLOW_USE_ROCM=1"]) + if_sycl([
          "TENSORFLOW_USE_SYCL=1",
@@ -181,11 +181,11 @@ diff -ruN a/xla/service/BUILD b/xla/service/BUILD
          ":compiler",
          "//xla:debug_options_flags",
 diff -ruN a/xla/service/gpu/gpu_executable.cc b/xla/service/gpu/gpu_executable.cc
---- a/xla/service/gpu/gpu_executable.cc	2026-09-28 07:43:44
-+++ b/xla/service/gpu/gpu_executable.cc	2026-09-28 07:43:44
-@@ -547,7 +547,8 @@
-   } else if (platform_id == se::sycl::kSyclPlatformId) {
-     // TODO: Add check.
+--- a/xla/service/gpu/gpu_executable.cc	2026-12-09 14:36:54
++++ b/xla/service/gpu/gpu_executable.cc	2026-12-09 14:36:54
+@@ -677,7 +677,8 @@
+         << "Compute capability mismatch; expected {" << gpu_version_.ToString()
+         << "}, but was {" << cc.ToString() << "}";
    } else {
 -    return Internal("Unknown platform");
 +    VLOG(2) << "No compute capability check for platform "
@@ -194,21 +194,21 @@ diff -ruN a/xla/service/gpu/gpu_executable.cc b/xla/service/gpu/gpu_executable.c
  
    return absl::OkStatus();
 diff -ruN a/xla/service/gpu/gpu_module_globals.cc b/xla/service/gpu/gpu_module_globals.cc
---- a/xla/service/gpu/gpu_module_globals.cc	2026-09-28 07:43:44
-+++ b/xla/service/gpu/gpu_module_globals.cc	2026-09-28 07:43:44
-@@ -139,7 +139,7 @@
-   // destructor will not race with any operations in flight (deallocate
-   // xla::Literal owned by the HLO module).
-   if (submitted_mem_copies) {
--    CHECK_OK(stream->BlockHostUntilDone());
-+    ABSL_RETURN_IF_ERROR(stream->BlockHostUntilDone());
-   }
+--- a/xla/service/gpu/gpu_module_globals.cc	2026-12-09 14:36:54
++++ b/xla/service/gpu/gpu_module_globals.cc	2026-12-09 14:36:54
+@@ -138,7 +138,7 @@
+         // that destructor will not race with any operations in flight
+         // (deallocate xla::Literal owned by the HLO module).
+         if (submitted_mem_copies) {
+-          CHECK_OK(stream->BlockHostUntilDone());
++          ABSL_RETURN_IF_ERROR(stream->BlockHostUntilDone());
+         }
  
-   module_handles_.emplace(executor,
+         state->module_handle.emplace(executor, module_handle);
 diff -ruN a/xla/service/platform_util.cc b/xla/service/platform_util.cc
---- a/xla/service/platform_util.cc	2026-09-28 07:43:44
-+++ b/xla/service/platform_util.cc	2026-09-28 07:43:44
-@@ -75,6 +75,8 @@
+--- a/xla/service/platform_util.cc	2026-12-09 14:36:54
++++ b/xla/service/platform_util.cc	2026-12-09 14:36:54
+@@ -76,6 +76,8 @@
      return "rocm";
  #elif TENSORFLOW_USE_SYCL
      return "sycl";

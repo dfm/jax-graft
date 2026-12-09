@@ -17,6 +17,8 @@ makes `scan.metal.h`, declaring
 and the cc_library `name` exporting it.
 """
 
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
 def embed_msl(name, src, symbol, visibility = None):
     out = src + ".h"
     guard = "METAL_PJRT_KERNELS_" + out.upper().replace(".", "_").replace("/", "_") + "_"
@@ -38,7 +40,7 @@ def embed_msl(name, src, symbol, visibility = None):
             "} > $@",
         ]),
     )
-    native.cc_library(
+    cc_library(
         name = name,
         hdrs = [out],
         visibility = visibility,
