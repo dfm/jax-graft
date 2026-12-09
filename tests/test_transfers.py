@@ -227,7 +227,10 @@ def test_memory_kinds_inside_jit():
 def test_compute_on_host():
     # compute_on("device_host") regions run on the CPU (XLA's HostExecute,
     # zero-copy on unified memory), so they may compute in f64.
+    import inspect
     from jax.experimental.compute_on import compute_on
+    if "out_memory_spaces" not in inspect.signature(compute_on).parameters:
+        pytest.skip("compute_on has no out_memory_spaces before jax 0.11")
     on_host = compute_on(compute_type="device_host",
                          out_memory_spaces=jax.memory.Space.Device)
     x = jnp.linspace(1, 2, 8, dtype=jnp.float32)
