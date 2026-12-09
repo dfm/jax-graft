@@ -900,6 +900,29 @@ absl::Status ExpandVectorBitcasts(ModuleOp module) {
   return absl::OkStatus();
 }
 
+// Selects of bfloat values -> selects of their bits. The Metal compiler
+// (macOS 26.2, M3) crashes (XPC_ERROR_CONNECTION_INTERRUPTED) on some bf16
+// selects whose condition tests the value's sign bit, e.g. JAX 0.12's
+// jnp.modf: `s = as_type<short>(x) < 0; f ? (s ? -1.0bf : 1.0bf) : x`.
+// The same select on ushort compiles. Scalars (run after scalarization).
+void SelectBf16AsBits(ModuleOp module) {
+  llvm::SmallVector<mlir::arith::SelectOp> selects;
+  module.walk([&](mlir::arith::SelectOp op) {
+    if (op.getType().isBF16()) selects.push_back(op);
+  });
+  for (mlir::arith::SelectOp op : selects) {
+    OpBuilder b(op);
+    Location loc = op.getLoc();
+    Type i16 = b.getI16Type();
+    Value t = mlir::arith::BitcastOp::create(b, loc, i16, op.getTrueValue());
+    Value f = mlir::arith::BitcastOp::create(b, loc, i16, op.getFalseValue());
+    Value sel = mlir::arith::SelectOp::create(b, loc, op.getCondition(), t, f);
+    Value repl = mlir::arith::BitcastOp::create(b, loc, op.getType(), sel);
+    op.getResult().replaceAllUsesWith(repl);
+    op.erase();
+  }
+}
+
 absl::Status ScalarizeVectorArithmetic(ModuleOp module) {
   llvm::SmallVector<Operation*> ops;
   module.walk([&](Operation* op) {
@@ -2511,6 +2534,7 @@ absl::StatusOr<MslKernel> EmitMslKernel(
   if (absl::Status s = RewriteLlvmArithmetic(module); !s.ok()) return s;
   if (absl::Status s = ExpandArith(module); !s.ok()) return s;
   if (absl::Status s = ScalarizeVectorArithmetic(module); !s.ok()) return s;
+  SelectBf16AsBits(module);
   if (absl::Status s = PrepareFunctions(module, entry, info); !s.ok()) return s;
   if (absl::Status s = Validate(module); !s.ok()) return s;
   if (absl::Status s = InferAndApplyAddressSpaces(module, entry, info);

@@ -333,10 +333,19 @@ MetalCompiler::CompileTargetBinary(
   std::optional<std::string> msl =
       metal_pjrt::codegen::ExtractMslFromLlvmModule(*llvm_module);
   if (msl.has_value()) {
-    // The binary keeps the prelude line (the runtime expands it); asm_text
-    // gets the prelude, so the .metal file XLA dumps from it (extension from
-    // AsmFileExtension) compiles on its own.
+    // The binary keeps the prelude line (the runtime expands it); dumps and
+    // asm_text get the prelude, so a dumped .metal file compiles on its own.
+    // (XLA dumps asm_text itself only if --xla_dump_emitter_re matches.)
     std::string text = metal_pjrt::codegen::ExpandMslPrelude(*msl);
+    if (DumpingEnabledForHloModule(debug_module ? debug_module->name() : "",
+                                   module_config.debug_options()) &&
+        debug_module) {
+      DumpToFileInDirOrStdout(*debug_module, "",
+                              shard_number.has_value()
+                                  ? (std::to_string(*shard_number) + ".metal")
+                                  : "metal",
+                              text);
+    }
     std::vector<uint8_t> bytes(msl->begin(), msl->end());
     return BackendCompileResult{/*asm_text=*/std::move(text), std::move(bytes)};
   }

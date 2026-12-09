@@ -771,3 +771,15 @@ def test_fma_rounds_once_and_fmuladd_lowers():
     x, y, z = A(64), A(64)[::-1].copy(), A(64) / 3
     got = metal_testing.run_on(metal_testing.metal(), lax.fmuladd, x, y, z)
     np.testing.assert_allclose(got, x * y + z, rtol=1e-6, atol=1e-6)
+
+
+def test_bf16_select_on_sign_bit_compiles():
+    # JAX 0.12's jnp.modf selects bf16 constants on the sign bit, which
+    # crashes Apple's Metal compiler unless the emitter selects the bits.
+    x = np.array([-np.inf, -2.5, -0.0, 0.0, 1.75, np.inf, np.nan], jnp.bfloat16)
+    frac, whole = metal_testing.run_on(metal_testing.metal(), jnp.modf, x)
+    want_frac, want_whole = metal_testing.run_on(metal_testing.cpu(), jnp.modf, x)
+    for got, want in ((frac, want_frac), (whole, want_whole)):
+        got, want = np.asarray(got, np.float32), np.asarray(want, np.float32)
+        np.testing.assert_array_equal(got, want)
+        np.testing.assert_array_equal(np.signbit(got), np.signbit(want))
