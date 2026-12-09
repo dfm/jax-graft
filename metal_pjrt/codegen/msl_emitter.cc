@@ -901,7 +901,7 @@ absl::Status ExpandVectorBitcasts(ModuleOp module) {
 }
 
 // Selects of bfloat values -> selects of their bits. The Metal compiler
-// (macOS 26.2, M3) crashes (XPC_ERROR_CONNECTION_INTERRUPTED) on some bf16
+// (macOS 27.2, M3) crashes (XPC_ERROR_CONNECTION_INTERRUPTED) on some bf16
 // selects whose condition tests the value's sign bit, e.g. JAX 0.12's
 // jnp.modf: `s = as_type<short>(x) < 0; f ? (s ? -1.0bf : 1.0bf) : x`.
 // The same select on ushort compiles. Scalars (run after scalarization).
