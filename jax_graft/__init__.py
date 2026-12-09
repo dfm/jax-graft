@@ -22,6 +22,7 @@ lowerings and host callbacks the plugin needs.
 
 import ctypes
 import dataclasses
+import functools
 import importlib.metadata
 import itertools
 import logging
@@ -140,13 +141,14 @@ class _AsGpuBackend:
 def _install_is_cache_used_wrapper():
     """Let JAX's persistent compilation cache serve the mtl platform.
 
-    jax._src.compilation_cache.is_cache_used only accepts the platforms in a
-    local list (tpu/gpu/cpu/neuron; tests/test_compilation_cache.py trips if
-    that changes). Metal executables serialize like GPU ones (the plugin drops
-    the PJRT ABI-version extension, see metal_pjrt_api.cc), so ask with the
-    backend presented as "gpu"; everything else, including the one-shot
-    bookkeeping, is upstream's. The cache key hashes platform_version, which
-    encodes the plugin build and its compile-time settings.
+    jax._src.compilation_cache.is_cache_used only accepts the platforms it
+    knows (tpu/gpu/cpu/neuron; tests/test_compilation_cache.py checks that it
+    still takes "gpu" and still refuses "mtl"). Metal executables serialize
+    like GPU ones (the plugin drops the PJRT ABI-version extension, see
+    metal_pjrt_api.cc), so ask with the backend presented as "gpu";
+    everything else (the other checks and the adoption bookkeeping) is
+    upstream's. The cache key hashes platform_version, which encodes the
+    plugin build and its compile-time settings.
     """
     from jax._src import compilation_cache
 
@@ -154,6 +156,7 @@ def _install_is_cache_used_wrapper():
     if getattr(upstream, "_metal_wrapped", False):
         return
 
+    @functools.wraps(upstream)
     def is_cache_used(backend):
         if getattr(backend, "platform", None) == PLATFORM:
             backend = _AsGpuBackend(backend)
