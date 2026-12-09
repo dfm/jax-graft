@@ -103,15 +103,17 @@ class MetalCompiler : public GpuCompiler {
   std::vector<std::string> GetLLVMCommandLineOptions(
       const DebugOptions& debug_options) const override;
 
+  // Kernels' asm_text is their MSL: --xla_dump_to writes it as *.metal.
+  absl::StatusOr<absl::string_view> AsmFileExtension() const override {
+    return "metal";
+  }
+
   std::unique_ptr<KernelCompiler> CreateKernelCompiler(
       LlvmIrCompiler llvm_compiler,
       const se::DeviceDescription& device_description,
-      const DebugOptions& debug_options,
+      const DebugOptions& debug_options, const GpuTopology& gpu_topology,
+      llvm::Triple target_triple, std::string data_layout,
       tsl::thread::ThreadPool* thread_pool) override;
-
-  void AddPaddingForGpublasGemms(
-      HloPassPipeline& pipeline, const DebugOptions& debug_options,
-      const se::GpuComputeCapability& gpu_version) override;
 
  private:
   MetalCompiler(const MetalCompiler&) = delete;

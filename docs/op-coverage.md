@@ -54,7 +54,7 @@ lists the messages and what to do about each.
 ## How XLA ops reach Metal
 
 File and line references are into the pinned XLA (`third_party/PINS.md`,
-XLA @ 91888df6). "Verified" means checked in `tests/test_lax.py` against
+XLA @ 97b8433b). "Verified" means checked in `tests/test_lax.py` against
 float64 CPU. Missing pieces worth building are in
 [`roadmap.md`](roadmap.md).
 
@@ -68,7 +68,7 @@ The backend has three execution paths:
    buffer (up to 512).
 2. **GEMM** through the BlasLt thunk: MPS for f32, steel for f16/bf16. On
    a OneAPI-reporting device every accepted dot becomes
-   `__cublas$lt$matmul` (`gemm_rewriter.cc:2318`).
+   `__cublas$lt$matmul` (`gemm_rewriter.cc:2558`).
 3. **Generic runtime thunks**: copies, memset, while, conditional, call,
    host transfers, events.
 
@@ -90,7 +90,7 @@ opcode".
 | dot, f32/f16/bf16 | BlasLt over MPS or steel; 2..8 rows with K >= 512 (a multiple of 4) on MLX's wide gemv. XLA's DotMerger is off: it would copy shared weights on every call | OK | `tests/test_steel_gemm.py`, `blas:gemv_test`. Refused at compile time: groups over INT32_MAX elements (`CheckGemmGroupsFitInt32`), f16/bf16 past steel's 32-bit index limits, mixed types. Open decision: an int8 GEMM ([`roadmap.md`](roadmap.md)) |
 | dot, f64, s8 x s8 -> s32 | BlasLt | NO | refused at compile time, naming the op. Other integer dots (s32, s8 -> s8) stay loops and run |
 | dot, c64 | `MetalComplexDotExpander`: four real f32 dots (not Gauss's three, for parity with cuBLAS and CPU), also for the dots of XLA's complex cholesky / triangular_solve / qr expanders | OK | 0.6-4.3 ulps normwise, as CPU |
-| dot with fused epilogue (bias, relu, gelu, matrix bias) | fused by the rewriter on OneAPI | OK | applied in steel's store; f32 is MPS plus one epilogue kernel. `tests/test_epilogue.py` |
+| dot with fused epilogue (bias, relu, gelu, matrix bias) | fused by the rewriter on OneAPI (not GELU with an aux output, which XLA leaves unfused on OneAPI) | OK | applied in steel's store; f32 is MPS plus one epilogue kernel. `tests/test_epilogue.py` |
 | ragged-dot, scaled-dot | rewriters to dense dots | OK / fp8 untested | |
 | dot precision algorithms `TF32_*`, `F16_F16_F16`, `BF16_BF16_BF16` | XLA's algorithm check | NO | `BF16_BF16_F32` runs |
 | sort, argsort, top_k, searchsorted, unique | over 16384 elements with simple comparators: SortRewriter -> an MSL radix sort (`metal_pjrt/ffi`). Otherwise, and rows of <= 64: `MetalSortExpander`, a bitonic network | OK | bit-identical to CPU, including 16M elements, +-0 / NaN and stability (`tests/test_sort.py`). complex64 keys go to the bitonic network. `METAL_PJRT_DISABLE_REWRITES=cubsort` turns off the radix sort |

@@ -4,6 +4,16 @@ This file keeps the renames and dated decisions, so the reference docs in
 `docs/` can describe the present only. Dates in parentheses are when a
 change was made.
 
+## Unreleased
+
+- Built against the XLA of jaxlib 0.12.1 (97b8433b; was 0.11.2's
+  91888df6), with Bazel 9.3.1 and C++20 as JAX now uses. JAX 0.10.0 and
+  later still work. JAX 0.12's `random.normal`, `random.gamma` and
+  `special.gammainc` emit `stablehlo.fma`, which the old pin could not
+  read (#27); `lax.fma` now rounds once. (2026-12-09)
+- XLA's GemmRewriter no longer fuses GELU with an auxiliary output on
+  OneAPI, so those matmuls run unfused (bias still fused). (2026-12-09)
+
 ## 0.0.5 (2026-10-11)
 
 `jax-graft` 0.0.5 with `metal-pjrt-core` 0.0.5 (the frontend ABI version

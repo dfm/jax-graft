@@ -298,10 +298,6 @@ absl::Status MetalCompiler::OptimizeHloPostLayoutAssignment(
   return CheckPostGemmRewriter(*hlo_module);
 }
 
-void MetalCompiler::AddPaddingForGpublasGemms(
-    HloPassPipeline& pipeline, const DebugOptions& debug_options,
-    const se::GpuComputeCapability& gpu_version) {}
-
 absl::Status MetalCompiler::AddConfigAssignerPass(
     HloPassPipeline* pipeline, HloModule* hlo_module,
     const se::GpuComputeCapability& gpu_version, const CompileOptions& options,
@@ -317,9 +313,12 @@ absl::Status MetalCompiler::AddConfigAssignerPass(
 std::unique_ptr<KernelCompiler> MetalCompiler::CreateKernelCompiler(
     LlvmIrCompiler llvm_compiler,
     const se::DeviceDescription& device_description,
-    const DebugOptions& debug_options, tsl::thread::ThreadPool* thread_pool) {
+    const DebugOptions& debug_options, const GpuTopology& gpu_topology,
+    llvm::Triple target_triple, std::string data_layout,
+    tsl::thread::ThreadPool* thread_pool) {
   return std::make_unique<metal_pjrt::codegen::MetalKernelCompiler>(
       std::move(llvm_compiler), device_description, debug_options,
+      gpu_topology, std::move(target_triple), std::move(data_layout),
       thread_pool);
 }
 
@@ -334,19 +333,10 @@ MetalCompiler::CompileTargetBinary(
   std::optional<std::string> msl =
       metal_pjrt::codegen::ExtractMslFromLlvmModule(*llvm_module);
   if (msl.has_value()) {
-    // The binary keeps the prelude line (the runtime expands it); dumps and
-    // asm_text (XLA only hands it to a user hook, then drops it) get the
-    // prelude, so a dumped .metal file compiles on its own.
+    // The binary keeps the prelude line (the runtime expands it); asm_text
+    // gets the prelude, so the .metal file XLA dumps from it (extension from
+    // AsmFileExtension) compiles on its own.
     std::string text = metal_pjrt::codegen::ExpandMslPrelude(*msl);
-    if (DumpingEnabledForHloModule(debug_module ? debug_module->name() : "",
-                                   module_config.debug_options()) &&
-        debug_module) {
-      DumpToFileInDirOrStdout(*debug_module, "",
-                              shard_number.has_value()
-                                  ? (std::to_string(*shard_number) + ".metal")
-                                  : "metal",
-                              text);
-    }
     std::vector<uint8_t> bytes(msl->begin(), msl->end());
     return BackendCompileResult{/*asm_text=*/std::move(text), std::move(bytes)};
   }

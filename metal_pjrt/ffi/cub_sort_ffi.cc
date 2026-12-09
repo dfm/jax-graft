@@ -233,5 +233,18 @@ XLA_FFI_REGISTER_HANDLER(xffi::GetXlaFfiApi(), kCubSortPairsTarget,
                           /*prepare=*/nullptr, /*initialize=*/nullptr,
                           /*execute=*/kCubSortPairsExecute});
 
+// Same handlers under the compile-time targets; only instantiate runs there.
+XLA_FFI_REGISTER_HANDLER(xffi::GetXlaFfiApi(), kCubSortKeysScratchSizeTarget,
+                         kMetalFfiPlatform,
+                         {/*instantiate=*/kCubSortKeysInstantiate,
+                          /*prepare=*/nullptr, /*initialize=*/nullptr,
+                          /*execute=*/kCubSortKeysExecute});
+
+XLA_FFI_REGISTER_HANDLER(xffi::GetXlaFfiApi(), kCubSortPairsScratchSizeTarget,
+                         kMetalFfiPlatform,
+                         {/*instantiate=*/kCubSortPairsInstantiate,
+                          /*prepare=*/nullptr, /*initialize=*/nullptr,
+                          /*execute=*/kCubSortPairsExecute});
+
 }  // namespace ffi
 }  // namespace metal_pjrt

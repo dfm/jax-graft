@@ -64,7 +64,7 @@ SITES = [
     Site(GC, "if (gpu_version.IsOneAPI()) {", before=1, after=2,
          why="F4E2M1FN compares upcast on OneAPI."),
     # --- PJRT / jaxlib behaviour the runtime and the compile cache rely on ---
-    Site("xla/pjrt/gpu/se_gpu_pjrt_client.cc", "if (cc.oneapi_compute_capability() != nullptr) {", before=0, after=3,
+    Site("xla/pjrt/gpu/gpu_helpers.cc", "if (cc.oneapi_compute_capability() != nullptr) {", before=0, after=3,
          why="platform_version = 'oneapi ' + runtime_version: the persistent-cache key carries the plugin build and env."),
     Site("xla/pjrt/c_api_client/pjrt_c_api_client.cc", "PjRtCApiExecutable::GetAbiVersion() const {", before=0, after=7,
          why="No AbiVersion extension -> Unimplemented, which metal_pjrt_api.cc relies on by dropping the extension."),
@@ -82,14 +82,14 @@ SITES = [
          why="IsComplete is PollForStatus() == kComplete; MetalEvent::PollForStatus returns kError for failed work (sticky device error)."),
     Site("xla/backends/gpu/transforms/sort_rewriter.cc", "return Product(operand_shape.dimensions()) > 16384;", before=2, after=0,
          why="Non-CUDA CUB-sort threshold counts total elements; RunHloPasses pre-expands rows <= 64 above it so SortRewriter never sees them (cub_sort_ffi.cc)."),
-    Site("xla/service/gpu/matmul_utils.cc", "return absl::c_accumulate(dims, 1, [&](int64_t size, int64_t dim) {", before=1, after=2,
-         why="GetBatchRowColumnShape multiplies dimension groups in an int (2^31 aborts, 2^32 becomes a 0-row GEMM); hlo_checks.cc CheckGemmGroupsFitInt32 refuses such GEMMs first. Revisit it if this changes."),
+    Site("xla/service/gpu/matmul_utils.cc", "return absl::c_accumulate(dims, int64_t{1}, [&](int64_t size, int64_t dim) {", before=1, after=2,
+         why="GetBatchRowColumnShape multiplies dimension groups in int64 since the jaxlib 0.12.1 pin (in an int before: 2^31 aborted, 2^32 became a 0-row GEMM); hlo_checks.cc CheckGemmGroupsFitInt32 still refuses groups past int32, which the kernels' index math needs."),
     # --- Pipeline order the plugin's passes rely on ---
-    Site(GC, "pipeline.AddPass<TopkSpecializer>(gpu_version);", before=1, after=1,
+    Site(GC, "pipeline.AddPass<TopkSpecializer>(gpu_target_config.device_description);", before=1, after=1,
          why="TopK is specialized/decomposed in RunOptimizationPasses, before the post-layout checks."),
     Site(GC, "ABSL_RETURN_IF_ERROR(OptimizeHloConvolutionCanonicalization(", before=15, after=5,
          why="MetalCompiler's OptimizeHloConvolutionCanonicalization hook runs TriangularSolveExpander and MetalSortExpander: after RunOptimizationPasses (CholeskyExpander, TopkDecomposer, StableSortExpander, SortSimplifier) and before layout assignment."),
-    Site(GC, "pre_spmd_pipeline.AddPass<TopkDecomposer>(", before=2, after=8,
+    Site("xla/service/gpu/gpu_pipeline.cc", 'pipeline.AppendPass("topk-decomposer", {{"only_topk_op", true}});', before=2, after=3,
          why="top_k becomes a sort in the pre-SPMD pipeline, after RunHloPasses' metal-small-sorts decomposed the short-row ones (else SortRewriter takes them; metal_compiler.cc)."),
     Site(GC, "pipeline.AddPass<PermutationSortExpander>();", before=0, after=5,
          why="SortRewriter's first call site (RunOptimizationPasses); metal-small-sorts runs before it, so rows <= 64 never reach it."),
@@ -120,7 +120,7 @@ SITES = [
 # Files Bazel can't list as data (their package's default visibility is
 # private). Read from the same XLA checkout as the listed files: every pin
 # change also changes listed files, so the test still reruns.
-INVISIBLE = {"xla/pjrt/gpu/se_gpu_pjrt_client.cc"}
+INVISIBLE = {"xla/pjrt/gpu/se_gpu_pjrt_client.cc", "xla/pjrt/gpu/gpu_helpers.cc"}
 
 ONEAPI_RE = re.compile(r"IsOneAPI\(\)|IsIntelGpu\(\)|is_sycl")
 

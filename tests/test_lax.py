@@ -730,3 +730,44 @@ def test_lax_empty_allocates_without_filling():
         return out.at[1].set(out[0] * x[0])
     got = metal_testing.run_on(dev, jax.vmap(g), np.array([[2], [3]], np.int32))
     np.testing.assert_array_equal(got, [[1, 2], [1, 3]])
+
+
+@pytest.mark.parametrize("dtype", ["int8", "uint8", "bool", "float8_e4m3fn", "float8_e5m2"])
+def test_8bit_transpose_matches_cpu(dtype):
+    # XLA's packed transpose for 8-bit types moves 4x4 tiles through i32
+    # registers with vector.bitcast (the emitter expands it to shifts).
+    dt = jnp.dtype(dtype)
+    x = (np.arange(300 * 257) % 7).astype(dt).reshape(300, 257)
+    got = jax.jit(lambda a: a.T)(jax.device_put(x, metal_testing.metal()))
+    np.testing.assert_array_equal(np.asarray(got).astype(np.float32),
+                                  x.T.astype(np.float32))
+
+
+def test_random_normal_gamma_and_gammainc_match_cpu():
+    # JAX >= 0.12 lowers erf_inv and lgamma through lax.fmuladd, upstream to
+    # stablehlo.fma, which XLA reads from the jaxlib 0.12.1 pin on (#27).
+    key = jax.random.key(0)
+    cases = {
+        "normal": lambda: jax.random.normal(key, (1000,)),
+        "gamma": lambda: jax.random.gamma(key, jnp.full((1000,), 2.0, f32)),
+        "gammainc": lambda: jax.scipy.special.gammainc(
+            f32(2.0), jnp.linspace(0.1, 5.0, 1000, dtype=f32)),
+    }
+    for name, fn in cases.items():
+        got = metal_testing.run_on(metal_testing.metal(), fn)
+        want = metal_testing.run_on(metal_testing.cpu(), fn)
+        np.testing.assert_allclose(got, want, rtol=2e-5, atol=1e-6,
+                                   err_msg=name)
+
+
+@pytest.mark.skipif(not hasattr(lax, "fmuladd"), reason="jax < 0.12")
+def test_fma_rounds_once_and_fmuladd_lowers():
+    # (1 + 2^-12)^2 - (1 + 2^-11) is 2^-24 exactly; a separate multiply
+    # and add rounds the product to 1 + 2^-11 and gives 0.
+    a = np.full(8, 1 + 2.0**-12, np.float32)
+    c = np.full(8, -(1 + 2.0**-11), np.float32)
+    got = metal_testing.run_on(metal_testing.metal(), lax.fma, a, a, c)
+    np.testing.assert_array_equal(got, np.float32(2.0**-24))
+    x, y, z = A(64), A(64)[::-1].copy(), A(64) / 3
+    got = metal_testing.run_on(metal_testing.metal(), lax.fmuladd, x, y, z)
+    np.testing.assert_allclose(got, x * y + z, rtol=1e-6, atol=1e-6)

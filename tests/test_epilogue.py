@@ -27,10 +27,12 @@ CASES = [
     ("bias+relu", lambda x, w, b: jax.nn.relu(x @ w + b), "BIAS_RELU"),
     ("gelu", lambda x, w, b: gelu(x @ w), "GELU"),
     ("bias+gelu", lambda x, w, b: gelu(x @ w + b), "BIAS_GELU"),
-    # The pre-activation value is also returned: GELU_AUX / BIAS_GELU_AUX.
-    ("gelu+aux", lambda x, w, b: (gelu(x @ w), (x @ w) * 3.0), "GELU_AUX"),
+    # The pre-activation value is also returned. XLA's GemmRewriter stopped
+    # fusing GELU with an aux output on OneAPI (which the plugin reports) at
+    # the jaxlib 0.12.1 pin, so these stay an unfused matmul.
+    ("gelu+aux", lambda x, w, b: (gelu(x @ w), (x @ w) * 3.0), "DEFAULT"),
     ("bias+gelu+aux",
-     lambda x, w, b: (gelu(x @ w + b), (x @ w + b) * 3.0), "BIAS_GELU_AUX"),
+     lambda x, w, b: (gelu(x @ w + b), (x @ w + b) * 3.0), "BIAS"),
     # Transposed result (n x m): the bias runs along m.
     ("transposed bias+gelu",
      lambda x, w, b: gelu(jnp.einsum("mk,kn->nm", x, w) + b[: x.shape[0]]),

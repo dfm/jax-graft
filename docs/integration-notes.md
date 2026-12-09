@@ -1,4 +1,4 @@
-# Integration notes (XLA @ 91888df6, jaxlib 0.11.2)
+# Integration notes (XLA @ 97b8433b, jaxlib 0.12.1)
 
 For anyone moving the XLA pin (`third_party/PINS.md`) or touching the
 seams between the plugin and XLA or JAX. Everything here was checked

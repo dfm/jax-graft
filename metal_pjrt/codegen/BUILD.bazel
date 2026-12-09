@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # MLIR -> EmitC -> Metal Shading Language kernel code generation.
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
 package(default_visibility = ["//visibility:public"])
 
 cc_library(
@@ -22,6 +24,7 @@ cc_library(
         "@com_google_absl//absl/strings",
         "@llvm-project//llvm:Support",
         "@llvm-project//mlir:AffineToStandard",
+        "@llvm-project//mlir:ArithCommonConversion",
         "@llvm-project//mlir:ArithDialect",
         "@llvm-project//mlir:ArithToEmitC",
         "@llvm-project//mlir:ArithTransforms",
@@ -77,7 +80,9 @@ cc_library(
         ":msl_emitter",
         ":msl_llvm_bridge",
         "@com_google_absl//absl/status",
+        "@com_google_absl//absl/status:status_macros",
         "@com_google_absl//absl/status:statusor",
+        "@com_google_absl//absl/types:optional_ref",
         "@com_google_absl//absl/strings",
         "@llvm-project//llvm:Core",
         "@llvm-project//llvm:OrcJIT",
@@ -89,6 +94,10 @@ cc_library(
         "@xla//xla:future",
         "@xla//xla:xla_proto_cc",
         "@xla//xla/backends/gpu/codegen:cubin_custom_kernel_compiler",
+        "@xla//xla/backends/gpu/codegen:gpu_kernel_spec",
+        "@xla//xla/backends/gpu/codegen/kernels:ptx_custom_kernel",
+        "@xla//xla/backends/gpu/runtime:custom_kernel_thunk",
+        "@xla//xla/service:gpu_topology",
         "@xla//xla/backends/gpu/codegen:kernel_compiler",
         "@xla//xla/backends/gpu/codegen/emitters:mlir_kernel_emitter",
         "@xla//xla/backends/gpu/codegen/triton:triton_kernel_source",

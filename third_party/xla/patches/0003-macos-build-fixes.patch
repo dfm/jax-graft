@@ -1,6 +1,6 @@
 diff -ruN a/xla/backends/gpu/runtime/record_ffi.cc b/xla/backends/gpu/runtime/record_ffi.cc
---- a/xla/backends/gpu/runtime/record_ffi.cc	2026-09-23 03:58:22
-+++ b/xla/backends/gpu/runtime/record_ffi.cc	2026-09-23 03:58:22
+--- a/xla/backends/gpu/runtime/record_ffi.cc	2026-12-09 14:36:25
++++ b/xla/backends/gpu/runtime/record_ffi.cc	2026-12-09 14:36:25
 @@ -120,7 +120,7 @@
      return argument_addresses_.size() + (shared_memory_bytes_ > 0);
    }
