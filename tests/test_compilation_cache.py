@@ -10,28 +10,70 @@ marked metal): .venv/bin/python -m pytest tests/test_compilation_cache.py
 import inspect
 import os
 
+import jax
+import numpy as np
 import pytest
 
 from jax._src import compilation_cache
+from jax._src import config as jax_config
 
 import jax_graft
 from metal_testing import run_python
-
-
-def test_is_cache_used_still_has_local_platform_list():
-    # Tripwire for JAX upgrades: the opt-in presents mtl backends as "gpu"
-    # to this check. If upstream changes it (e.g. adds "mtl" or moves the
-    # list), revisit _install_is_cache_used_wrapper.
-    src = inspect.getsource(compilation_cache)
-    assert 'supported_platforms = ["tpu", "gpu", "cpu", "neuron"]' in src
-    assert "backend.platform in supported_platforms" in src
-    assert "def is_cache_used(backend" in src
 
 
 class _FakeBackend:
     def __init__(self, platform):
         self.platform = platform
         self.platform_version = "v"
+        self.runtime_type = "stream_executor"
+
+
+def _ask_with_cache_enabled(is_cache_used, backend):
+    # Older JAX latches its first answer per process; reset_cache clears it.
+    compilation_cache.reset_cache()
+    try:
+        with jax_config.enable_compilation_cache(True):
+            return is_cache_used(backend)
+    finally:
+        compilation_cache.reset_cache()
+
+
+def test_upstream_cache_takes_gpu_but_not_mtl():
+    # Tripwire for JAX upgrades, on behavior rather than source text: the
+    # opt-in relies on upstream accepting a backend whose platform is "gpu"
+    # and on it not knowing "mtl". If "gpu" stops passing, the wrapper no
+    # longer turns the cache on; if "mtl" starts passing, upstream supports
+    # it natively and _install_is_cache_used_wrapper can go.
+    upstream = inspect.unwrap(compilation_cache.is_cache_used)
+    assert _ask_with_cache_enabled(upstream, _FakeBackend("gpu")) is True
+    assert not _ask_with_cache_enabled(upstream, _FakeBackend("mtl"))
+
+
+def test_wrapper_turns_cache_on_for_mtl_with_real_upstream(monkeypatch):
+    upstream = inspect.unwrap(compilation_cache.is_cache_used)
+    monkeypatch.setattr(compilation_cache, "is_cache_used", upstream)
+    jax_graft._install_is_cache_used_wrapper()
+    wrapped = compilation_cache.is_cache_used
+    assert inspect.unwrap(wrapped) is upstream
+    assert _ask_with_cache_enabled(wrapped, _FakeBackend("mtl")) is True
+    assert _ask_with_cache_enabled(wrapped, _FakeBackend("cpu")) is True
+
+
+def test_compiler_asks_through_the_module_attribute(monkeypatch):
+    # The wrapper replaces compilation_cache.is_cache_used; that only works
+    # while JAX's compile path looks it up there on each compile.
+    seen = []
+    upstream = compilation_cache.is_cache_used
+
+    def spy(backend):
+        seen.append(backend.platform)
+        return upstream(backend)
+
+    monkeypatch.setattr(compilation_cache, "is_cache_used", spy)
+    cpu = jax.devices("cpu")[0]
+    x = jax.device_put(np.float32(2.0), cpu)
+    jax.jit(lambda x: x * 3 + 1)(x).block_until_ready()
+    assert "cpu" in seen
 
 
 def test_wrapper_presents_mtl_as_gpu_and_leaves_cpu_alone(monkeypatch):
