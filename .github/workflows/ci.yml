@@ -57,7 +57,19 @@ jobs:
 
       - name: Stop Bazel
         if: ${{ always() }}
-        run: bazel shutdown || true
+        # After the Build step times out, the server can still be busy and
+        # `bazel shutdown` waits on it indefinitely, until the job limit kills
+        # the job before the cache is saved. Give it a minute, then kill it.
+        timeout-minutes: 3
+        run: |
+          bazel shutdown & pid=$!
+          for _ in $(seq 60); do
+            kill -0 "$pid" 2>/dev/null || exit 0
+            sleep 1
+          done
+          echo "::warning::bazel shutdown hung; killing the Bazel server"
+          kill -9 "$pid" 2>/dev/null || true
+          pkill -9 -f 'A-server\.jar' || true
 
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7  # v10.2.0
         with:
